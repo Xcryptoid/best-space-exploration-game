@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vela Drift — a survey of the far dark</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #05070f; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #eef1f5; }
+  #game { display: block; width: 100vw; height: 100vh; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0;
+    display: flex; gap: 18px; align-items: center;
+    padding: 10px 16px;
+    background: linear-gradient(rgba(5, 7, 15, 0.92), rgba(5, 7, 15, 0.55) 80%, transparent);
+    pointer-events: none; font-size: 14px; z-index: 5;
+  }
+  #hud .brand { font-weight: 700; letter-spacing: 0.12em; color: #ffd166; white-space: nowrap; }
+  #hud .meter { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  #hud .meter .label { color: #8b93a3; font-size: 12px; letter-spacing: 0.08em; }
+  #hud .meter .track { width: 110px; height: 10px; background: #1b1f2a; border: 1px solid #2a3a5c; border-radius: 5px; overflow: hidden; }
+  #hud .meter .bar { height: 100%; background: #7cf2c7; }
+  #hud .meter .bar.low { background: #ff6b5e; }
+  #hud .meter .value { min-width: 38px; font-family: "SF Mono", Consolas, monospace; }
+  #hud .stat { white-space: nowrap; }
+  #hud .stat b { color: #ffd166; font-family: "SF Mono", Consolas, monospace; }
+  #hud .stat .warn { color: #ff6b5e; }
+  #hud .spacer { flex: 1; }
+
+  #minimap-wrap {
+    position: fixed; top: 54px; right: 16px; z-index: 5;
+    background: rgba(10, 16, 32, 0.82); border: 1px solid #2a3a5c; border-radius: 6px;
+    padding: 6px;
+  }
+  #minimap-wrap .cap { font-size: 11px; letter-spacing: 0.1em; color: #8b93a3; margin-bottom: 4px; }
+  #minimap { display: block; width: 200px; height: 140px; }
+
+  #log-panel {
+    position: fixed; top: 232px; right: 16px; width: 264px; z-index: 5;
+    background: rgba(10, 16, 32, 0.82); border: 1px solid #2a3a5c; border-radius: 6px;
+    padding: 10px 12px; font-size: 13px; line-height: 1.45;
+  }
+  #log-panel h2 { font-size: 11px; letter-spacing: 0.12em; color: #8b93a3; margin-bottom: 6px; }
+  #log-list div { margin-bottom: 6px; }
+  #log-list .stamp { color: #ffd166; font-family: "SF Mono", Consolas, monospace; font-size: 11px; }
+  #log-list .muted { color: #8b93a3; }
+
+  #scan-readout {
+    position: fixed; bottom: 54px; left: 50%; transform: translateX(-50%);
+    font-size: 15px; font-weight: 600; letter-spacing: 0.06em; color: #7cf2c7;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); z-index: 5; pointer-events: none;
+  }
+  #hint {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    font-size: 13px; color: #8b93a3; z-index: 5; pointer-events: none; white-space: nowrap;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  }
+  #hint b { color: #eef1f5; }
+
+  .overlay {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; background: rgba(5, 7, 15, 0.72); padding: 24px;
+  }
+  .overlay h1 { font-size: 44px; letter-spacing: 0.18em; color: #ffd166; margin-bottom: 10px; }
+  .overlay h2 { font-size: 30px; letter-spacing: 0.12em; color: #ffd166; margin-bottom: 10px; }
+  .overlay p { max-width: 560px; font-size: 16px; line-height: 1.6; color: #eef1f5; margin-bottom: 8px; }
+  .overlay .sub { color: #8b93a3; font-size: 14px; }
+  .overlay .keys { margin-top: 14px; font-size: 14px; color: #8b93a3; line-height: 1.9; }
+  .overlay .keys b { color: #eef1f5; }
+  #title-screen { display: flex; }
+  #pause-screen, #end-screen { display: none; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Vela Drift game view"></canvas>
+<p id="status" aria-live="polite"></p>
+
+<div id="hud">
+  <span class="brand">VELA DRIFT</span>
+  <span class="meter"><span class="label">FUEL</span><span class="track"><span id="fuel-bar" class="bar" style="width:100%"></span></span><span id="fuel-text" class="value">100%</span></span>
+  <span class="meter"><span class="label">HULL</span><span class="track"><span id="hull-bar" class="bar" style="width:100%"></span></span><span id="hull-text" class="value">100%</span></span>
+  <span class="stat">DATA <b id="data-text">0</b></span>
+  <span class="stat"><b id="credits-text">0 cr</b></span>
+  <span class="stat">TIME <b id="time-text">6:00</b></span>
+  <span class="stat">SURVEYED <b id="survey-text">0 / 9</b></span>
+  <span class="spacer"></span>
+</div>
+
+<div id="minimap-wrap">
+  <div class="cap">CHART — THE VELA DRIFT</div>
+  <canvas id="minimap" width="200" height="140"></canvas>
+</div>
+
+<div id="log-panel">
+  <h2>DISCOVERY LOG</h2>
+  <div id="log-list"><div class="muted">No discoveries yet — fly to a planet and hold SPACE to scan.</div></div>
+</div>
+
+<div id="scan-readout"><span id="scan-text">—</span></div>
+<div id="hint"><b>WASD / arrows</b> thrust &nbsp;·&nbsp; <b>SPACE</b> scan &nbsp;·&nbsp; <b>E</b> dock at a relay &nbsp;·&nbsp; <b>click</b> a planet to target it &nbsp;·&nbsp; <b>P</b> pause</div>
+
+<div id="title-screen" class="overlay">
+  <h1>VELA DRIFT</h1>
+  <p>Nine worlds drift in the far dark, uncharted. You are the survey ship
+  <b>Long Light</b>, six minutes of mission clock, one full tank of fuel.</p>
+  <p>Fly to each world, hold <b>SPACE</b> to scan it, and log what you find.
+  Dock at a relay station (hold <b>E</b>) to refuel and patch the hull.
+  Mind the rocks.</p>
+  <p class="sub">Survey all nine worlds before the clock runs out.</p>
+  <div class="keys"><b>SPACE</b> start &nbsp;·&nbsp; <b>WASD / arrows</b> thrust &nbsp;·&nbsp; <b>SPACE</b> scan &nbsp;·&nbsp; <b>E</b> dock &nbsp;·&nbsp; <b>click</b> target &nbsp;·&nbsp; <b>P</b> pause</div>
+</div>
+
+<div id="pause-screen" class="overlay">
+  <h2>PAUSED</h2>
+  <p>The Drift waits. Press <b>P</b> or <b>SPACE</b> to keep surveying.</p>
+</div>
+
+<div id="end-screen" class="overlay">
+  <h2 id="end-title">MISSION OVER</h2>
+  <p id="end-text"></p>
+  <p class="sub">Press <b>SPACE</b> to fly the survey again.</p>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
